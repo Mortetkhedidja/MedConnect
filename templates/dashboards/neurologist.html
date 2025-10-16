@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Neurology Dashboard</title>
+  <link rel="icon" href="{{ url_for('static', filename='images/cerveau.png') }}">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+
+  <style>
+    body {
+      margin: 0;
+      background-color: #f4f6f9;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+
+    .sidebar {
+      background-color: #6f42c1;
+      color: white;
+      min-height: 100vh;
+      width: 230px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      padding: 20px;
+    }
+
+    .sidebar h4 {
+      font-size: 1.3rem;
+      margin-bottom: 30px;
+    }
+    .form-section {
+  background-color: white;
+  padding: 25px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.05);
+  margin-bottom: 30px;
+  }
+
+
+    .sidebar a {
+      display: block;
+      color: white;
+      text-decoration: none;
+      margin-bottom: 15px;
+      font-size: 1.1rem;
+    }
+
+    .sidebar a:hover {
+      background-color: #5936a2;
+      border-radius: 5px;
+      padding-left: 10px;
+    }
+
+    .main-content {
+      margin-left: 230px;
+      padding: 20px;
+    }
+
+    .topbar {
+      background-color: white;
+      padding: 15px 20px;
+      border-bottom: 1px solid #ddd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card {
+      margin-bottom: 30px;
+    }
+
+    .img-preview {
+      max-width: 100px;
+      max-height: 100px;
+    }
+    .btn-neuro {
+      background-color: #5936a2;
+      color: white;
+    }
+    .btn-neuro:hover {
+      background-color: #6f42c1;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <h4> 🧠 Neurology </h4>
+  <a href="{{ url_for('neurologist_profile') }}"><i class="fa-solid fa-x-ray"></i> My Profile</a>
+  <a href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+  <div class="topbar">
+    <h5>📋 Neurology Dashboard</h5>
+    <span>{{ session.username }} | {{ session.role.title() }}</span>
+  </div>
+
+  <div class="container-fluid mt-4">
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    <!-- neurologist patient loop -->
+{% for p in patients %}
+<div class="card mb-4">
+  <div class="card-body">
+    <h5>{{ p.full_name }} ({{ p.age }} yrs, {{ p.gender }})</h5>
+    <p>National ID: {{ p.national_id }}</p>
+    <p><strong>Symptoms:</strong> {{ p.symptoms }}</p>
+     <!-- 🚨 Emergency button -->
+        {% if p.emergency_status == 'RAISED' %}
+        <form method="POST" action="{{ url_for('begin_treatment', patient_id=p.id) }}" class="mb-2">
+          <button type="submit" class="btn btn-warning btn-sm">
+            🚨 Start Treating (Acknowledge Emergency)
+          </button>
+
+        </form>
+        {% elif p.emergency_status == 'IN_PROGRESS' %}
+          <span class="badge bg-info text-dark">Emergency in Progress</span>
+        {% else %}
+          <span class="badge bg-secondary">Normal Patient</span>
+        
+        {% endif %}
+
+
+    <!-- Lab Results -->
+    <h6>Lab Results</h6>
+    <ul>
+      {% for r in lab_results if r.patient_id == p.id %}
+      <li><strong>{{ r.test_name }}</strong>: {{ r.result }} ({{ r.result_time }})</li>
+      {% endfor %}
+    </ul>
+
+    <!-- Radiology -->
+    <h6>Radiology Reports</h6>
+    <ul>
+      {% for r in radiology_reports if r.patient_id == p.id %}
+      <li>
+        <img src="{{ url_for('static', filename='uploads/' + r.image_url) }}" style="max-width: 100px;">
+        {{ r.findings }}
+      </li>
+      {% endfor %}
+    </ul>
+
+    <!-- Submit Diagnosis Form -->
+    <form action="{{ url_for('submit_neuro_diagnosis') }}" method="post">
+      <input type="hidden" name="name" value="{{ p.full_name }}">
+      <input type="hidden" name="patient_id" value="{{ p.id }}">
+      <div class="mb-2">
+        <label>Diagnosis</label>
+        <textarea name="diagnosis" class="form-control" required></textarea>
+      </div>
+      <div class="mb-2">
+        <label>Treatment</label>
+        <textarea name="treatment" class="form-control" required></textarea>
+      </div>
+      <button type="submit" class="btn btn-neuro btn-dept">Submit</button>
+    </form>
+  </div>
+</div>
+ {% else %}
+  <p>No  patients currently need neurologist review.</p>
+ {% endfor %}
+
+ <!-- Patient Search -->
+  <div class="form-section mb-4">
+  <h5>🔍 Search Patients</h5>
+  <form method="get" action="/dashboard/neurologist" class="row g-2 mt-2">
+    <div class="col-md-4">
+      <input type="text" name="query"  class="form-control" placeholder="Search by name or ID" >
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-neuro btn-dept">Search</button>
+    </div>
+  </form>
+ </div>
+ <!-- Neurologist Reports Table -->
+    <div class="card">
+      <div class="card-body">
+        <h5 class="mb-3">📁 Diagnosis History</h5>
+        
+          <table class="table table-bordered table-hover">
+            <thead class="table-light">
+              <tr>
+                <th>Name</th>
+                <th>Patient ID</th>
+                <th>Diagnosis</th>
+                <th>Treatment</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for report in neuro_diagnoses %}
+              <tr>
+                <td><a href="{{ url_for('patient_profile', national_id=report.national_id) }}">{{ report.name }}</a>
+                <td>{{ report.national_id }}</td>
+                <td>{{ report.diagnosis }}</td>
+                <td>{{ report.treatment }}</td>
+                <td>{{ report.diagnosis_time }}</td>
+
+              </tr>
+
+              {% else %}
+              <tr>
+                <td colspan="6" class="text-center text-muted">No diagnoses found.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
+

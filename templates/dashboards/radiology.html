@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Radiology Dashboard</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/radiology.png') }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+
+  <style>
+    body {
+      margin: 0;
+      background-color: #f4f6f9;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+
+    .sidebar {
+      background-color: #d3d300;
+      color: white;
+      min-height: 100vh;
+      width: 230px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      padding: 20px;
+    }
+
+    .sidebar h4 {
+      font-size: 1.3rem;
+      margin-bottom: 30px;
+    }
+    .form-section {
+  background-color: white;
+  padding: 25px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.05);
+  margin-bottom: 30px;
+  }
+
+
+    .sidebar a {
+      display: block;
+      color: white;
+      text-decoration: none;
+      margin-bottom: 15px;
+      font-size: 1.1rem;
+    }
+
+    .sidebar a:hover {
+      background-color:#ffea07 ; 
+      border-radius: 5px;
+      padding-left: 10px;
+    }
+
+    .main-content {
+      margin-left: 230px;
+      padding: 20px;
+    }
+
+    .topbar {
+      background-color: white;
+      padding: 15px 20px;
+      border-bottom: 1px solid #ddd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card {
+      margin-bottom: 30px;
+    }
+
+    .img-preview {
+      max-width: 100px;
+      max-height: 100px;
+    }
+    .btn-radio {
+      background-color:  #d3d300;
+      color: white;
+    }
+    .btn-radio:hover {
+      background-color:  #d3d300;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <h4>🩻 Radiology</h4>
+  <a href="{{ url_for('radiology_profile') }}"><i class="fa-solid fa-x-ray"></i> My Profile</a>
+  <a href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+  <div class="topbar">
+    <h5>📋 Radiology Dashboard</h5>
+    <span>{{ session.username }} | {{ session.role.title() }}</span>
+  </div>
+
+  <div class="container-fluid mt-4">
+    
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Patients Card -->
+    {% for p in patients %}
+      <div class="card" id="patient-card-{{ p.id }}">
+        <div class="card-body">
+          <h5>{{ p.full_name }} ({{ p.age }} yrs, {{ p.gender }})</h5>
+          <p>National ID: {{ p.national_id }}</p>
+          <p><strong>Symptoms:</strong> {{ p.symptoms }}</p>
+          <p><strong>Stroke Suspected:</strong> {{ "Yes" if p.stroke_suspected else "No" }}</p>
+
+          <!-- 🚨 Emergency button -->
+        {% if p.emergency_status == 'RAISED' %}
+        <form method="POST" action="{{ url_for('begin_treatment', patient_id=p.id) }}" class="mb-2">
+          <button type="submit" class="btn btn-warning btn-sm">
+            🚨 Start Treating (Acknowledge Emergency)
+          </button>
+        </form>
+        {% elif p.emergency_status == 'IN_PROGRESS' %}
+          <span class="badge bg-info text-dark">Emergency in Progress</span>
+        {% else %}
+          <span class="badge bg-secondary">Normal Patient</span>
+        
+        {% endif %}
+
+
+
+
+          <form action="{{ url_for('submit_radiology_report') }}" method="post" enctype="multipart/form-data" onsubmit="return prepareRadiologyForm(this)">
+            <input type="hidden" name="name" value="{{ p.full_name }}">
+            <input type="hidden" name="patient_id" value="{{ p.id }}">
+            <input type="hidden" name="symptom" value="{{ p.symptoms }}">
+            <div class="radiology-wrapper">
+              <div class="radiology-entry row g-2 mb-3">
+                <div class="col-md-5">
+                  <input type="file" name="images_0[]" class="form-control" multiple required>
+                </div>
+                <div class="col-md-7">
+                  <textarea name="findings_0" class="form-control" placeholder="Findings..." required></textarea>
+                </div>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-2">
+              <button type="button" class="btn btn-radio btn-sm" onclick="addRadiologyEntry(this)">
+                ➕ Add Another Radiology Entry
+              </button>
+              <input type="hidden" name="entry_count" value="1">
+              <button type="submit" class="btn btn-radio btn-sm">Submit</button>
+           </div>
+          </form>
+
+        </div>
+        {% else %}
+      <p class="text-muted">No  patients currently need radiology review.</p>
+    {% endfor %}
+      </div>
+    
+
+    <!-- Patient Search -->
+<div class="form-section mb-4 bg-white p-4 rounded shadow-sm">
+  <h5>🔍 Search Patients</h5>
+  <form method="get" action="/dashboard/radiology" class="row g-2 mt-2">
+    <div class="col-md-4">
+      <input type="text" name="query" placeholder="Search by name or ID" class="form-control" required>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-radio ">Search</button>
+    </div>
+  </form>
+</div>
+
+
+
+    <!-- Radiology Reports Table -->
+    <div class="card">
+      <div class="card-body">
+        <h5 class="mb-3">📁 Radiology Reports</h5>
+          <table class="table table-bordered table-hover">
+            <thead class="table-light">
+              <tr>
+                <th>Name</th>
+                <th>Patient ID</th>
+                <th>Symptoms</th>
+                <th>Image</th>
+                <th>Findings</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+             {% for report in reports %}
+              <tr>
+                <td><a href="{{ url_for('patient_profile', national_id=report.national_id) }}">{{ report.name }}</a>
+                <td>{{ report.national_id }}</td>
+                <td>{{ report.symptom }}</td>
+                <td><img src="{{ url_for('static', filename='uploads/' + report.image_url) }}" class="img-preview" alt="Image"></td>
+                <td>{{ report.findings }}</td>
+                <td>{{ report.report_time }}</td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="6" class="text-center text-muted">No reports found.</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+function addRadiologyEntry(button) {
+  const form = button.closest('form');
+  const wrapper = form.querySelector('.radiology-wrapper');
+  const countInput = form.querySelector('[name="entry_count"]');
+  let count = parseInt(countInput.value);
+
+  const newEntry = document.createElement('div');
+  newEntry.classList.add('radiology-entry', 'row', 'g-2', 'mb-3');
+  newEntry.innerHTML = `
+    <div class="col-md-5">
+      <input type="file" name="images_${count}[]" class="form-control" multiple required>
+    </div>
+    <div class="col-md-7">
+      <textarea name="findings_${count}" class="form-control" placeholder="Findings..." required></textarea>
+    </div>
+  `;
+  wrapper.appendChild(newEntry);
+  countInput.value = count + 1;
+}
+</script>
+
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
